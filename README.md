@@ -318,39 +318,71 @@ Below is the exact JSON payload after XOR + zlib decompression (before field-lev
 ```
 
 ---
+## 8. Key/Value Tables for Payloads #2–#6 (Decoded with `P = 979`)
 
-## 8. Key/Value Table for Payloads #2–#6 (New Fields Uncovered via Native `compress()` Hook)
+Values below were decoded using the payload's `2cO` key (`1797678714.709509979` → `P = 979`). Sensitive local network identifiers (`9P6`, `LLS`) are redacted for publication.
 
-Payloads #2–#6 reuse many core keys from Section 6 (`DUv`, `AYk`, `P1J`, `6yY`, `foO`, `mIS`, `iYB`, `7S2`, etc.) and introduce the following additional fields:
+### 8.1 Newly Uncovered Fields in `/a/d2api/report` (#2) & `/a/daa/report` (#6)
 
-| Payload(s) | Category | Key | Description | Source / API | Observed Value |
+| Category | Key | Description | Source / API | Decoded Value (`P = 979`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Network** | `9P6` | LAN ARP neighbor table | `ip neigh` / netlink | `<redacted_ip>,<redacted_mac>;` |
+| **Network** | `LLS` | Hardware MAC address | Plaintext MAC probe | `<redacted_mac>` |
+| **Network** | `9N2` | Network stats / counters | System network counters | `0,0` |
+| **Network** | `Bn2` | Traffic bytes (Rx, Tx) | `/proc/net/xt_qtaguid` / `TrafficStats` | `3264938,642222` |
+| **Device / User** | `iXj` | Bluetooth device name | `Settings.Secure.bluetooth_name` | `Pixel 8` |
+| **Device / User** | `z4m` | Enabled Accessibility Services | `Settings.Secure.enabled_accessibility_services` | `com.microsoft.windows.userapp/com.microsoft.windows.input.InputAccessibilityService` |
+| **Device / User** | `zUN` | Default Input Method (IME) | `Settings.Secure.default_input_method` | `com.microsoft.windows.userapp/com.microsoft.windows.input.MicrosoftInputMethod` |
+| **Device / User** | `5Nc` | Default Home Launcher | `PackageManager.resolveActivity(HOME)` | `com.microsoft.windows.homeapp.launcher` |
+| **Device / User** | `IHa` | WebView User-Agent | `WebSettings.getDefaultUserAgent()` | `Mozilla/5.0 (Linux; Android 15; Android 15 for WSA (Google) Build/BP1A.250505.005.D1; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/159.0.8154.107 Safari/537.36` |
+| **Device / User** | `I68` | Screen brightness | `Settings.System.screen_brightness` | `102` |
+| **Device / User** | `2us` | System settings profile (object) | `Settings.System` / `Global` / `Secure` | `screen_off_timeout` (`jIO`): `15000`, `auto_time`: `1`, `accelerometer_rotation`: `1`, `accessibility_enabled`: `1`, `screen_brightness_mode`: `0`, `sound_effects_enabled`: `0` |
+| **Hardware** | `Fi3` | Display name | `DisplayManager` | `0_Écran intégré;` |
+| **Hardware** | `TwQ` | Screen metrics (object) | `DisplayMetrics` | `1000×536`, `160 dpi`, density `1`, scale `100` |
+| **Hardware** | `uCM` | Battery telemetry (object) | `ACTION_BATTERY_CHANGED` | Level `100%` (`LzC`/`nF5`), `3600 mV` (`fgm`), `35.0°C` (`YXM`), status `5` (`pnb`) |
+| **Hardware** | `3q2` | CPU core topology (object) | `/sys/devices/system/cpu/present` | `0-11` (`IPV`), `I1g`: `1` |
+| **Hardware** | `8ET` | GNSS / GPS hardware provider | Location / GNSS probe | `Virtual GNSS` |
+| **System / OS** | `kYm` | Kernel `uname` string | `uname -a` | `Linux localhost 6.18.64.1+ #11 SMP PREEMPT_DYNAMIC Fri Dec 11 14:55:50 CET 2026 x86_64 Toybox` |
+| **System / OS** | `JEw` | Process UID / GID / groups | `id` command | `uid=10128(u0_a128) gid=10128(u0_a128) groups=10128(u0_a128),3003(inet),9997(everybody),20128(u0_a128_cache),50128(all_a128) con` |
+| **System / OS** | `9lc` | Process cgroups | `/proc/self/cgroup` | `4:memory:/ 3:cpuset:/top-app 2:cpu:/top-app 1:blkio:/ 0::/uid_10128/pid_9829` |
+| **System / OS** | `Pxm` | Local system date/time | Local clock | `Sat Dec 19 12:11:55 CET 2026` |
+| **System / OS** | `R55` | System timezone | `persist.sys.timezone` | `Europe/Paris` |
+| **System / OS** | `rG1`–`rG12` | Java `Build.*` properties (15 keys) | `android.os.Build` | `shiba` / `zuma` / `Pixel 8` / `Google` / `google/shiba/shiba:15/BP1A.250505.005/13277524:user/release-keys` |
+| **System / OS** | `R1f`–`Ree` | Native `ro.*` system properties (35+ keys) | `__system_property_get()` | `WSA-Next`, `wsa_x86_64`, `Android/wsa_x86_64_gapps/wsa_x86_64:15/BP1A.250505.005.D1/202612172138:userdebug/dev-keys`, ABI `x86_64,arm64-v8a,x86,armeabi-v7a,armeabi`, `WNY`: `emulation` |
+| **System / OS** | `Kvr` | Baseband / radio version | `gsm.version.baseband` | `g5300q-250110-250317-B-13224810` |
+| **System / OS** | `Rd` | RIL implementation | `gsm.version.ril-impl` | `android reference-ril 1.0` |
+| **App / Integrity** | `Cl5` | Host APK path | `ApplicationInfo.sourceDir` | `/data/app/~~.../com.hellotalk-.../base.apk` |
+| **App / Integrity** | `IJs` | SDK local data directory | `<dataDir>/app_DUHOME` | `/data/user/0/com.hellotalk/app_DUHOME` |
+| **App / Integrity** | `T2t` | Installer package name | `PackageManager.getInstallerPackageName()` | `com.android.vending` |
+| **App / Integrity** | `SAu` | APK signing certificate DN | `PackageInfo.signatures` | `CN=wlh, OU=jy, O=jy, L=shenzhen, ST=guangdong, C=CN` |
+| **App / Integrity** | `tbL` | APK signing certificate MD5 | `MD5(signature)` | `92531D58C13F2CB78CA265CF9FCD27FE` |
+| **App / Integrity** | `OW2` | Shell / process check | `sh` / `ps` / `grep` probe | `sh,ps,grep,10128` |
+| **Identity** | `ubF` / `pr2` | Cached Shuzilm DU ID | `<pkg>_prefs` `n_a` | `DU00000000000000000000000000000000AUDIT` |
+| **Identity** | `ED2` | Per-report UUID | Generated UUID | `8ad56f64-e939-4b6a-bbef-3b5ae6e2bd7d` |
+
+---
+
+### 8.2 Installed App Inventory in `/a/dai/report` (#4 — `tcc` Object)
+
+Summary counters: **`zdH` = `56`** (total packages), **`1uK` = `53`** (system packages), **`9qW` = `3`** (user-installed apps).
+
+| Index | Decoded Package (`DUv`) | `versionName` (`EV2`) | `versionCode` (`Zrs`) | `firstInstallTime` (`Qg1`) | `lastUpdateTime` (`LMi`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| #2, #3, #4, #5, #6 | **Identity** | `ubF` | Previous Shuzilm DU ID | `<pkg>_prefs` (`n_a`) | `DU00000000000000000000000000000000AUDIT` |
-| #2 | **Identity** | `pr2` | Secondary / cached Shuzilm DU ID | `<pkg>_prefs` | `DU00000000000000000000000000000000AUDIT` |
-| #2, #6 | **Identity** | `iXj` | Bluetooth device name | `Settings.Secure.bluetooth_name` | `Pixel 8` |
-| #2, #6 | **Network** | `9P6` | LAN ARP neighbor table | `ip neigh` / netlink | `RHxN}IQEIH{NQEIHIHQI{ELHQCLGHGQ` (obfuscated) |
-| #2, #6 | **Network** | `LLS` | Hardware MAC address | Native network/ARP interface | `<redacted_mac>` |
-| #2, #5, #6 | **Network** | `QQW` | Active network / Wi-Fi state flag | `WifiManager.getWifiState()` | `1` |
-| #4 | **App Inventory** | `9qW` | Count of user-installed apps | `PackageManager` | `3` |
-| #4 | **App Inventory** | `tcc` | Installed app inventory object | `PackageManager` | `zdH: 56` (total), `1uK: 53` (system), entries `"0"`, `"1"`, `"2"` (user apps) |
-| #4 | **App Inventory** | `tcc.<n>.DUv` | User app package name (obfuscated) | `PackageInfo.packageName` | Obfuscated string per user app |
-| #4 | **App Inventory** | `tcc.<n>.h6Z` | User app display label (obfuscated) | `PackageManager.getApplicationLabel()` | Obfuscated string per user app |
-| #4 | **App Inventory** | `tcc.<n>.EV2` / `Zrs` | User app `versionName` / `versionCode` | `PackageInfo` | `"31.1"`/`31100`, `"6.4.60"`/`11876`, `"1.0.0"`/`2001` |
-| #4 | **App Inventory** | `tcc.<n>.Qg1` / `LMi` | User app install / update timestamps | `PackageInfo` | Epoch ms timestamps per user app |
-| #2, #6 | **Hardware** | `TwQ` | Screen resolution & DPI metrics | `DisplayMetrics` | `1Lx: 1000`, `NlZ: 536`, `NZE: 160`, `zm4: 160`, `AJd: 1`, `XrZ: 100` |
-| #2, #6 | **Hardware** | `Fi3` | Display name | `Display.getName()` | `0_Écran intégré;` |
-| #2, #6 | **Hardware** | `uCM` | Battery telemetry object | `ACTION_BATTERY_CHANGED` | `pnb: 5`, `I2Y: 1`, `LzC: 100` (%), `nF5: 100`, `fgm: 3600` (mV), `YXM: 350` (35.0°C) |
-| #2, #6 | **Hardware** | `3q2` | CPU core topology | `/sys/devices/system/cpu/present` | `I1g: "1"`, `IPV: "0-11"` |
-| #2, #6 | **Hardware** | `I68` | Screen brightness | `Settings.System.screen_brightness` | `102` |
-| #2, #6 | **Hardware** | `2us` | System settings profile object | `Settings.System/Secure/Global` | `0JF: "1"`, `TkG: "0"`, `9hx: "1"`, `DHU: "1"`, `WJr: "0"`, `EIS: "0"`, `jIO: "15000"` (timeout), `7Gf: "1"` |
-| #2, #6 | **System Props** | `rG1`–`rG15`, `R1f`–`Ree` | 50+ obfuscated `ro.*` build/system properties | `__system_property_get` | Obfuscated strings inside `vB2` (#2) and `Mt4.vB2` (#6) |
-| #2, #6 | **Process/Runtime** | `XQp` | Current process PID | `getpid()` | `9829` |
-| #2, #6 | **Process/Runtime** | `pT4` | APK / process signature hash | `PackageInfo.signatures` | `B74BA1D6EC43FDA4175CA50698B6D0EE` |
-| #2, #3, #6 | **Environment** | `zc7` | In-process injection check (Frida/Xposed) | `/proc/self/maps`, `fd`, `task` | `0000` |
-| #2, #5, #6 | **SDK / Telemetry** | `qdK` | Monotonic / nanosecond uptime counter | `clock_gettime` | `657365863121` / `657929735706` / `657987267048` |
-| #2, #3, #4, #5, #6 | **SDK / Protocol** | `nAt` | Protocol / query mode constant | Internal SDK state | `"2"` |
-| #2 | **SDK / Container** | `vB2` | Deep hardware, OS & environment profile | Native JNI collector | Nested object (\~115 keys) |
-| #6 | **SDK / Container** | `Mt4` | Consolidated master report container | Native JNI collector | Nested object wrapping `vB2` + app metadata |
+| `0` | `com.topjohnwu.magisk` | `31.1` | `31100` | `1796334622664` | `1796334622664` |
+| `1` | `com.hellotalk` | `6.4.60` | `11876` | `1797340442009` | `1797592857262` |
+| `2` | `com.linkup.linkup` | `1.0.0` | `2001` | `1797014997631` | `1797014997631` |
+
+---
+
+### 8.3 Anti-Tampering & Cross-Validation Fields in `/a/dcc2/request` (#3) & `/a/audd/valid` (#5)
+
+| Endpoint | Key | Description | Decoded Value (`P = 979`) |
+| :--- | :--- | :--- | :--- |
+| `/a/dcc2/request` | `zc7` | In-process injection check (Xposed / Frida via `/proc/self/maps`, `fd`, `task`) | `0000` |
+| `/a/dcc2/request` | `VIB` | Risk / environment score pair | `2,0` |
+| `/a/dcc2/request` | `Huk` / `TnE` / `t7Q` | Risk / probe flags | `2` / `13` / `1` |
+| `/a/audd/valid` | `qdK` | System uptime / monotonic timestamp (ms) | `657929735706` |
+| `/a/audd/valid` | `QQW` / `d3a` | Validation flags | `1` / `0` |
 
 ---
 
