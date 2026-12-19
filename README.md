@@ -1,27 +1,29 @@
-# Technical Audit: Fingerprinting & Telemetry by the Shuzilm SDK in HelloTalk (`com.hellotalk`)
+## Technical Audit: Fingerprinting & Telemetry by the Shuzilm SDK in HelloTalk (`com.hellotalk`)
 
-## Executive Summary
+## Summary
 
-Dynamic analysis of **HelloTalk** (`com.hellotalk`, v6.4.60 / `versionCode: 11876`) on Android 15 reveals that the application initializes the third-party **Shuzilm** (Shumeng) SDK (`cn.shuzilm.core.*` / `libdu.so` v8.9.8) immediately upon cold launch, before any user interaction, login, or registration, and with **zero runtime permissions granted (`QVn = 0`)**. Across clean reinstalls and after clearing app data/cache on both Android and iOS, no privacy policy consent pop-up or opt-in checkbox was observed prior to or during cold launch while telemetry was already being collected and transmitted.
+Dynamic analysis of **HelloTalk** (`com.hellotalk`, v6.4.60 / `versionCode: 11876`) on Android 15 reveals that the application initializes the third-party **Shuzilm** (Shumeng) SDK (`cn.shuzilm.core.*` / `libdu.so` v8.9.8) immediately upon cold launch, before any user interaction, login, or registration, and with **zero runtime permissions granted (`QVn = 0`)**. Across clean reinstalls and after clearing app data/cache, no privacy policy consent pop-up or opt-in checkbox was observed prior to or during cold launch while telemetry was already being collected and transmitted.
 
 The SDK executes extensive native JNI device fingerprinting, enumerates user-installed applications, scans the local LAN ARP table, probes rival SDK identifiers, and transmits **6 obfuscated/encrypted HTTP POST requests** to `global-auni.checktrustworthiness.com`.
 
----
+### Code & Binary Signatures
+
+* **Java Package:** `cn.shuzilm.core.` (`Main`, `DUHelper`, `a`, `b`)
+* **Native Library:** `libdu.so` (v8.9.8, MD5: `5c194d8a0ab6a7381876b6770ffde77d`)
+* **Domain:** `global-auni.checktrustworthiness.com`
 
 ## 1. Test Environment & Methodology
 
 * **Target App:** HelloTalk (`com.hellotalk`), version `6.4.60` (`versionCode: 11876`), `Application` class `NihaotalkApplication`
 * **Target SDK:** Shuzilm (`cn.shuzilm.core.*`), native library `libdu.so` (`v8.9.8`, MD5: `5c194d8a0ab6a7381876b6770ffde77d`)
-* **Environment:** Android 15 for WSA (`WSA-Next`, API 35), clean install
+* **Environment:** Android 15 for WSA (`WSA-Next`, API 35)
 * **Audit Method:**
   * Live Java/JNI instrumentation hooking `cn.shuzilm.core.Main` (17 methods), `DUHelper` (54 Java / 16 native methods), `cn.shuzilm.core.a`, `cn.shuzilm.core.b`, Android framework APIs, and outgoing HTTP connections.
   * Native **PLT/GOT hooking** on `libdu.so`'s `compress()` import (`libz.so`), capturing all 6 JSON payloads in plaintext immediately **before** compression.
 
----
-
 ## 2. Explicit Host App Configuration
 
-Upon cold launch, `NihaotalkApplication` initializes the SDK and **explicitly enables all invasive collection modules** via `Main.setConfig()` before any UI or consent flow is presented:
+Upon cold launch, `NihaotalkApplication` initializes the SDK and **explicitly enables all invasive collection modules** via `Main.setConfig()`:
 
 ```text
 Main.init(NihaotalkApplication, <RSA SPKI public key>, false)
@@ -37,7 +39,7 @@ Main.getQueryID(NihaotalkApplication, "google", "", true, Listener)
 Main.getNetCode(NihaotalkApplication, Listener)
 ```
 
----
+The result of your own audit may be different depending on the host app configuration.
 
 ## 3. Execution Timeline
 
@@ -51,11 +53,9 @@ Main.getNetCode(NihaotalkApplication, Listener)
 | **T+1.6s–2.0s** | `native-jni` | Wave 2 harvesting: cross-SDK IDs (Shumei, Baidu), OEM IDs, 15+ system settings, 3 hardware sensors, and targeted package probes (WeChat, Alipay, QQ, GMS, WebView). |
 | **T+2.0s–2.5s** | `NATIVE-ZLIB` / `HTTP` | **POST #2–#6** to `/a/d2api/report`, `/a/dcc2/request`, `/a/dai/report`, `/a/audd/valid`, `/a/daa/report` (14,335 B plaintext → 8,991 B compressed/encrypted). |
 
----
-
 ## 4. Data Harvested
 
-### A. `/a/mdna/report` - Core Device & Filesystem Fingerprint (78 Top-Level Keys)
+### A. `/a/mdna/report` - Core Device & Filesystem Fingerprint
 
 * **Persistent & Cross-App Identifiers:**
   * Widevine DRM `deviceUniqueId` (`6yY` via `MediaDrm.getPropertyByteArray`)
@@ -75,7 +75,7 @@ Main.getNetCode(NihaotalkApplication, Listener)
 * **Network & Telephony:**
   * Active IPv4/IPv6 addresses (`Zne`), DNS servers (`MCN`), interface names (`txo`), bandwidth (`8tS`, `Hsz`), and SIM/network operator MCC+MNC (`JPd`, `bf7`)
 
-### B. Payloads #2 - #6 - Uncovered via Native `compress()` Hook
+### B. Payloads #2 → #6
 
 Intercepting `libz.so`'s `compress()` function before encryption exposed five additional JSON payloads containing significantly more invasive data:
 
@@ -99,9 +99,7 @@ Intercepting `libz.so`'s `compress()` function before encryption exposed five ad
   * **Hardware Sensors (`SensorManager.getSensorList`):** Types `1` (Accelerometer), `2` (Magnetic Field), and `4` (Gyroscope).
   * **Targeted App Probes (`PackageManager.getPackageInfo`):** `com.tencent.mm` (WeChat), `com.eg.android.AlipayGphone` (Alipay), `com.tencent.mobileqq` (QQ), `com.google.android.gms`, `com.google.android.webview`.
 
----
-
-## 5. Network Endpoints & Indicators
+## 5. Network Endpoints
 
 All 6 requests target `https://global-auni.checktrustworthiness.com`:
 
@@ -113,14 +111,6 @@ All 6 requests target `https://global-auni.checktrustworthiness.com`:
 | 4 | `/a/dai/report?v=2.2&c=1&e=1&...` | 834 B | 479 B | zlib + custom (`e=1`) | **Installed app inventory** (`tcc` - counts + metadata for each user app) |
 | 5 | `/a/audd/valid?v=1.0&t=uid1&...` | 989 B | 600 B | zlib + custom | Identity & network cross-validation (`ubF`, `ANDROID_ID`, `boot_uuid`, IPs/DNS) |
 | 6 | `/a/daa/report?v=1.1&c=1&e=1&...` | 5,807 B | 3,643 B | zlib + custom (`e=1`) | Consolidated master report (`Mt4`/`vB2` + Widevine DRM `6yY` + LAN ARP `9P6`) |
-
-### Code & Binary Signatures
-
-* **Java Package:** `cn.shuzilm.core.` (`Main`, `DUHelper`, `a`, `b`)
-* **Native Library:** `libdu.so` (v8.9.8, MD5: `5c194d8a0ab6a7381876b6770ffde77d`)
-* **Domain:** `global-auni.checktrustworthiness.com`
-
----
 
 ## 6. Complete `/a/mdna/report` Key/Value Table
 
@@ -206,8 +196,6 @@ Values below are from the intercepted `/a/mdna/report` payload (`P=143` derived 
 | **SDK** | `fxb` | Local-hour obfuscated counter | `100000 + hour*20 + rand` | `100424` |
 | **SDK** | `msg` | Host custom data JSON | `Main.setData()` `customJob` | `{"wk":"<redacted>","custom":""}` |
 | **SDK** | `ne8` | `libdu.so` binary MD5 | MD5 of loaded `libdu.so` | `5c194d8a0ab6a7381876b6770ffde77d` |
-
----
 
 ## 7. Reconstructed `/a/mdna/report` JSON Payload
 
@@ -315,14 +303,13 @@ Below is the exact JSON payload after XOR + zlib decompression (before field-lev
 }
 ```
 
----
-## 8. Key/Value Tables for Payloads #2 - #6 (Decoded with `P = 979`)
+## 8. Key/Value Tables for Payloads #2 → #6
 
 Values below were decoded using the payload's `2cO` key (`1797678714.709509979` → `P = 979`). Sensitive local network identifiers (`9P6`, `LLS`) are redacted for publication.
 
 ### 8.1 Newly Uncovered Fields in `/a/d2api/report` (#2) & `/a/daa/report` (#6)
 
-| Category | Key | Description | Source / API | Decoded Value (`P = 979`) |
+| Category | Key | Description | Source / API | Value (Decoded if Obfuscated) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Network** | `9P6` | LAN ARP neighbor table | `ip neigh` / netlink | `<redacted_ip>,<redacted_mac>;` |
 | **Network** | `LLS` | Hardware MAC address | Plaintext MAC probe | `<redacted_mac>` |
@@ -358,8 +345,6 @@ Values below were decoded using the payload's `2cO` key (`1797678714.709509979` 
 | **Identity** | `ubF` / `pr2` | Cached Shuzilm DU ID | `<pkg>_prefs` `n_a` | `DU00000000000000000000000000000000AUDIT` |
 | **Identity** | `ED2` | Per-report UUID | Generated UUID | `8ad56f64-e939-4b6a-bbef-3b5ae6e2bd7d` |
 
----
-
 ### 8.2 Installed App Inventory in `/a/dai/report` (#4 — `tcc` Object)
 
 Summary counters: **`zdH` = `56`** (total packages), **`1uK` = `53`** (system packages), **`9qW` = `3`** (user-installed apps).
@@ -370,11 +355,9 @@ Summary counters: **`zdH` = `56`** (total packages), **`1uK` = `53`** (system pa
 | `1` | `com.hellotalk` | `6.4.60` | `11876` | `1797340442009` | `1797592857262` |
 | `2` | `com.linkup.linkup` | `1.0.0` | `2001` | `1797014997631` | `1797014997631` |
 
----
-
 ### 8.3 Anti-Tampering & Cross-Validation Fields in `/a/dcc2/request` (#3) & `/a/audd/valid` (#5)
 
-| Endpoint | Key | Description | Decoded Value (`P = 979`) |
+| Endpoint | Key | Description | Value (Decoded if Obfuscated) |
 | :--- | :--- | :--- | :--- |
 | `/a/dcc2/request` | `zc7` | In-process injection check (Xposed / Frida via `/proc/self/maps`, `fd`, `task`) | `0000` |
 | `/a/dcc2/request` | `VIB` | Risk / environment score pair | `2,0` |
@@ -382,9 +365,7 @@ Summary counters: **`zdH` = `56`** (total packages), **`1uK` = `53`** (system pa
 | `/a/audd/valid` | `qdK` | System uptime / monotonic timestamp (ms) | `657929735706` |
 | `/a/audd/valid` | `QQW` / `d3a` | Validation flags | `1` / `0` |
 
----
-
-## 9. Reconstructed JSON Payloads (#2 - #6)
+## 9. Reconstructed JSON Payloads (#2 → #6)
 
 All five payloads below were captured in plaintext at the entry of `libz.so!compress()` immediately prior to custom encryption (`e=1` / `e=2`).
 
@@ -831,7 +812,8 @@ All five payloads below were captured in plaintext at the entry of `libz.so!comp
 
 ### Payload #6: `/a/daa/report` (5,807 B plaintext → 3,643 B encrypted)
 
-*(Note: The nested `Mt4.vB2` object mirrors Payload #2's `vB2` hardware/OS profile with refreshed runtime counters; abbreviated below where identical to Payload #2.)*
+> [!NOTE]
+> The nested `Mt4.vB2` object mirrors Payload #2's `vB2` hardware/OS profile with refreshed runtime counters; abbreviated below where identical to Payload #2.
 
 ```json
 {
