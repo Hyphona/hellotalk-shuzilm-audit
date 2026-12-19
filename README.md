@@ -4,9 +4,7 @@
 
 Dynamic analysis of **HelloTalk** (`com.hellotalk`, v6.4.60 / `versionCode: 11876`) on Android 15 reveals that the application initializes the third-party **Shuzilm** (Shumeng) SDK (`cn.shuzilm.core.*` / `libdu.so` v8.9.8) immediately upon cold launch, before any user interaction, login, or registration, and with **zero runtime permissions granted (`QVn = 0`)**. Across clean reinstalls and after clearing app data/cache on both Android and iOS, no privacy policy consent pop-up or opt-in checkbox was observed prior to or during cold launch while telemetry was already being collected and transmitted.
 
-Within **3.7 seconds** of `Main.init()`, the SDK executes extensive native JNI device fingerprinting, enumerates user-installed applications, scans the local LAN ARP table, probes rival SDK identifiers, and transmits **6 obfuscated/encrypted HTTP POST requests** (\~16.6 KB of plaintext JSON, \~10.3 KB compressed/encrypted) to `global-auni.checktrustworthiness.com`.
-
-Additionally, the application provides **no opt-in checkbox** for its Privacy Policy (stating at the end of its policy that users accept it merely by logging in or registering).
+The SDK executes extensive native JNI device fingerprinting, enumerates user-installed applications, scans the local LAN ARP table, probes rival SDK identifiers, and transmits **6 obfuscated/encrypted HTTP POST requests** to `global-auni.checktrustworthiness.com`.
 
 ---
 
@@ -14,10 +12,10 @@ Additionally, the application provides **no opt-in checkbox** for its Privacy Po
 
 * **Target App:** HelloTalk (`com.hellotalk`), version `6.4.60` (`versionCode: 11876`), `Application` class `NihaotalkApplication`
 * **Target SDK:** Shuzilm (`cn.shuzilm.core.*`), native library `libdu.so` (`v8.9.8`, MD5: `5c194d8a0ab6a7381876b6770ffde77d`)
-* **Environment:** Android 15 for WSA (`WSA-Next`, API 35), clean install, zero runtime permissions (`QVn = 0`)
+* **Environment:** Android 15 for WSA (`WSA-Next`, API 35), clean install
 * **Audit Method:**
   * Live Java/JNI instrumentation hooking `cn.shuzilm.core.Main` (17 methods), `DUHelper` (54 Java / 16 native methods), `cn.shuzilm.core.a`, `cn.shuzilm.core.b`, Android framework APIs, and outgoing HTTP connections.
-  * Native **PLT/GOT hooking** on `libdu.so`'s `compress()` import (`libz.so`), capturing all 6 JSON payloads in plaintext immediately before compression.
+  * Native **PLT/GOT hooking** on `libdu.so`'s `compress()` import (`libz.so`), capturing all 6 JSON payloads in plaintext immediately **before** compression.
 
 ---
 
@@ -55,7 +53,7 @@ Main.getNetCode(NihaotalkApplication, Listener)
 
 ---
 
-## 4. Data Harvested Without Consent
+## 4. Data Harvested
 
 ### A. `/a/mdna/report` - Core Device & Filesystem Fingerprint (78 Top-Level Keys)
 
@@ -77,7 +75,7 @@ Main.getNetCode(NihaotalkApplication, Listener)
 * **Network & Telephony:**
   * Active IPv4/IPv6 addresses (`Zne`), DNS servers (`MCN`), interface names (`txo`), bandwidth (`8tS`, `Hsz`), and SIM/network operator MCC+MNC (`JPd`, `bf7`)
 
-### B. Payloads #2–#6 - Uncovered via Native `compress()` Hook
+### B. Payloads #2 - #6 - Uncovered via Native `compress()` Hook
 
 Intercepting `libz.so`'s `compress()` function before encryption exposed five additional JSON payloads containing significantly more invasive data:
 
@@ -124,7 +122,7 @@ All 6 requests target `https://global-auni.checktrustworthiness.com`:
 
 ---
 
-## 6. Complete `/a/mdna/report` Key/Value Table (78 Top-Level Keys)
+## 6. Complete `/a/mdna/report` Key/Value Table
 
 Values below are from the intercepted `/a/mdna/report` payload (`P=143` derived from `2cO=1797453105.641288143`).
 
@@ -318,7 +316,7 @@ Below is the exact JSON payload after XOR + zlib decompression (before field-lev
 ```
 
 ---
-## 8. Key/Value Tables for Payloads #2–#6 (Decoded with `P = 979`)
+## 8. Key/Value Tables for Payloads #2 - #6 (Decoded with `P = 979`)
 
 Values below were decoded using the payload's `2cO` key (`1797678714.709509979` → `P = 979`). Sensitive local network identifiers (`9P6`, `LLS`) are redacted for publication.
 
@@ -386,7 +384,7 @@ Summary counters: **`zdH` = `56`** (total packages), **`1uK` = `53`** (system pa
 
 ---
 
-## 9. Reconstructed JSON Payloads (#2–#6)
+## 9. Reconstructed JSON Payloads (#2 - #6)
 
 All five payloads below were captured in plaintext at the entry of `libz.so!compress()` immediately prior to custom encryption (`e=1` / `e=2`).
 
